@@ -10,7 +10,7 @@ read on screen or download as Markdown or JSON.
 The app works out of the box with no API key (a rule-based planner drives the same tools), and
 switches to an LLM agent as soon as you add a key for OpenAI, Google Gemini, Groq or Anthropic.
 
-**[Live App →](https://runiqlive.streamlit.app)**
+**[Live App →](https://atlas-platform.streamlit.app)**
 
 </div>
 
