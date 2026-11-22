@@ -1,0 +1,14 @@
+# Core
+streamlit>=1.50,<2
+pydeck>=0.9
+langchain>=1.4,<2
+pydantic>=2.8,<3
+requests>=2.31
+pandas>=2.2
+python-dotenv>=1.0
+
+# LLM providers. Keep the ones you use and delete the rest; the app only imports the provider you pick.
+langchain-openai>=1.7,<2
+langchain-google-genai>=4.4,<5
+langchain-groq>=1.1,<2
+langchain-anthropic>=1.7,<2
