@@ -13,8 +13,7 @@ easy on the eyes.
 
 The stylesheet restyles Streamlit's own widgets (inputs, tabs, buttons, menus)
 using those same tokens, so switching theme changes everything at once and the
-two themes cannot drift apart. Three modes are offered: light, dark, and auto
-(follow the operating system through the prefers-color-scheme media query).
+two themes cannot drift apart. Two modes are offered, light and dark, and dark is the default.
 """
 
 from __future__ import annotations
@@ -23,7 +22,8 @@ import html
 
 import streamlit as st
 
-THEME_MODES = ("Light", "Dark", "Auto")
+THEME_MODES = ("Light", "Dark")
+DEFAULT_THEME = "Dark"
 
 LIGHT = {
     "bg": "#F6F5F1",
@@ -82,7 +82,7 @@ DARK = {
     "scheme": "dark",
 }
 
-# One colour per day, for the map and its legend (readable on both themes).
+# One colour per day, for the map and its legend (vivid enough for satellite imagery and for both themes).
 DAY_COLOURS = [
     "#2A9D8F",
     "#E08A2E",
@@ -101,8 +101,12 @@ FONTS = (
 COMPONENTS = """
 .stApp{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;}
 [data-testid="stMainBlockContainer"]{max-width:1180px;padding:2.2rem 2rem 4rem;}
-#MainMenu,[data-testid="stToolbar"],[data-testid="stAppDeployButton"],footer{display:none !important;}
-[data-testid="stHeader"]{background:transparent !important;}
+#MainMenu,[data-testid="stAppDeployButton"],[data-testid="stMainMenu"],[data-testid="stToolbarActions"],footer{display:none !important;}
+[data-testid="stHeader"],[data-testid="stToolbar"]{background:transparent !important;}
+[data-testid="stExpandSidebarButton"]{background:var(--surface) !important;border:1px solid var(--border-strong) !important;border-radius:12px !important;
+ color:var(--text) !important;box-shadow:var(--shadow);margin:.5rem 0 0 .4rem;padding:.35rem .5rem !important;}
+[data-testid="stExpandSidebarButton"] *{color:var(--text) !important;}
+[data-testid="stExpandSidebarButton"]:hover{border-color:var(--accent) !important;}
 h1,h2,h3,h4{font-family:'Fraunces',Georgia,'Times New Roman',serif !important;font-weight:500 !important;letter-spacing:-.01em;}
 .stMarkdown h4{font-size:1.15rem;margin:1.6rem 0 .6rem;padding:0;}
 
@@ -319,7 +323,7 @@ button[data-testid="stBaseButton-secondary"] p{color:inherit !important;}
 [data-testid="stCode"] code,pre code{color:var(--text) !important;}
 [data-testid="stJson"]{background:var(--surface-2) !important;border-radius:12px;padding:.6rem;}
 [data-testid="stDeckGlJsonChart"]{border-radius:16px;overflow:hidden;border:1px solid var(--border);}
-[data-testid="stSidebarCollapseButton"] *,[data-testid="stExpandSidebarButton"] *{color:var(--muted) !important;}
+[data-testid="stSidebarCollapseButton"] *{color:var(--muted) !important;}
 ::-webkit-scrollbar{width:10px;height:10px;} ::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:8px;border:2px solid var(--bg);}
 """
 
@@ -328,25 +332,14 @@ def _tokens(values: dict[str, str]) -> str:
     return ";".join(f"--{name}:{value}" for name, value in values.items())
 
 
-def build_css(mode: str = "Light") -> str:
-    """The full stylesheet for a theme mode: 'Light', 'Dark' or 'Auto' (follow the system)."""
-    mode = mode if mode in THEME_MODES else "Light"
-    if mode == "Dark":
-        root = f":root{{{_tokens(DARK)}}}"
-    elif mode == "Auto":
-        root = f":root{{{_tokens(LIGHT)}}}@media (prefers-color-scheme: dark){{:root{{{_tokens(DARK)}}}}}"
-    else:
-        root = f":root{{{_tokens(LIGHT)}}}"
-    return FONTS + root + COMPONENTS + NATIVE
+def build_css(mode: str = DEFAULT_THEME) -> str:
+    """The full stylesheet for a theme mode, 'Light' or 'Dark'. Anything else gives the default (dark)."""
+    tokens = LIGHT if mode == "Light" else DARK
+    return FONTS + f":root{{{_tokens(tokens)}}}" + COMPONENTS + NATIVE
 
 
-def inject_css(mode: str = "Light") -> None:
+def inject_css(mode: str = DEFAULT_THEME) -> None:
     st.markdown(f"<style>{build_css(mode)}</style>", unsafe_allow_html=True)
-
-
-def map_style(mode: str) -> str:
-    """Basemap for the itinerary map. Auto uses the light map because the browser decides the theme."""
-    return "dark" if mode == "Dark" else "light"
 
 
 def esc(value: object) -> str:

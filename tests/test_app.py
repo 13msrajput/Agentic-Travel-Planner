@@ -133,17 +133,18 @@ def test_sidebar_shows_whether_a_key_was_found(monkeypatch):
     )
 
 
-def test_light_is_the_default_theme_and_dark_can_be_chosen():
+def test_dark_is_the_default_theme_and_light_can_be_chosen():
     at = fresh_app()
     css = stylesheet(at)
-    assert "--bg:#F6F5F1" in css and "--bg:#12151A" not in css
-    at.session_state["theme_mode"] = "Dark"
+    assert "--bg:#12151A" in css and "--bg:#F6F5F1" not in css
+    at.session_state["theme_mode"] = "Light"
     at = at.run()
     assert not at.exception
-    assert "--bg:#12151A" in stylesheet(at) and "--bg:#F6F5F1" not in stylesheet(at)
-    at.session_state["theme_mode"] = "Auto"
-    css = stylesheet(at.run())
-    assert "prefers-color-scheme: dark" in css
+    assert "--bg:#F6F5F1" in stylesheet(at) and "--bg:#12151A" not in stylesheet(at)
+    at.session_state["theme_mode"] = (
+        "Auto"  # a value from an older version falls back to dark
+    )
+    assert "--bg:#12151A" in stylesheet(at.run())
 
 
 def test_an_example_button_fills_the_form(online_weather):

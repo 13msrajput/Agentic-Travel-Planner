@@ -30,7 +30,7 @@ from travel_agent.planner import EngineConfig, default_engine, plan_from_text, p
 from travel_agent.schemas import TripRequest
 from travel_agent.tools.langchain_tools import get_langchain_tools
 from ui import views
-from ui.theme import THEME_MODES, block, inject_css
+from ui.theme import DEFAULT_THEME, THEME_MODES, block, inject_css
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
@@ -114,7 +114,9 @@ st.set_page_config(
 
 # The theme control lives in the sidebar, but its value from this run is already in session state,
 # so the stylesheet can be chosen before anything is drawn.
-theme_mode = st.session_state.get("theme_mode") or "Light"
+theme_mode = st.session_state.get("theme_mode")
+if theme_mode not in THEME_MODES:
+    theme_mode = DEFAULT_THEME
 inject_css(theme_mode)
 
 try:
@@ -183,11 +185,11 @@ def sidebar() -> EngineConfig:
         st.segmented_control(
             "Theme",
             THEME_MODES,
-            default="Light",
+            default=DEFAULT_THEME,
             key="theme_mode",
             label_visibility="collapsed",
         )
-        st.caption("Dark is a soft, low-contrast charcoal. Auto follows your system.")
+        st.caption("Dark is a soft, low-contrast charcoal.")
 
         side_title("Data")
         report = dataset.report
@@ -270,6 +272,23 @@ guided_tab, text_tab = st.tabs(["Guided planner", "Describe your trip"])
 with guided_tab:
     cities = supported_cities()
     today = dt.date.today()
+    # Defaults live in session state (not in the widgets), so the example buttons can overwrite them cleanly.
+    defaults = {
+        "g_origin": "Delhi",
+        "g_destination": "Goa",
+        "g_start": today + dt.timedelta(days=10),
+        "g_days": 3,
+        "g_travellers": 2,
+        "g_budget": 0,
+        "g_style": "Comfort",
+        "g_return": True,
+        "g_interests": [],
+        "g_notes": "",
+    }
+    for key, value in defaults.items():
+        st.session_state.setdefault(key, value)
+    if st.session_state["g_start"] < today:  # a page left open overnight
+        st.session_state["g_start"] = defaults["g_start"]
     block('<div class="kicker" style="margin:.4rem 0 .5rem">Try an example</div>')
     for column, preset in zip(st.columns(len(PRESETS)), PRESETS):
         column.button(
@@ -282,23 +301,13 @@ with guided_tab:
 
     with st.form("guided_form", border=False):
         c1, c2, c3, c4 = st.columns([1.1, 1.1, 1, 0.8])
-        origin = c1.selectbox(
-            "From", cities, index=cities.index("Delhi"), key="g_origin"
-        )
-        destination = c2.selectbox(
-            "To", cities, index=cities.index("Goa"), key="g_destination"
-        )
-        start_date = c3.date_input(
-            "Start date",
-            value=today + dt.timedelta(days=10),
-            min_value=today,
-            key="g_start",
-        )
+        origin = c1.selectbox("From", cities, key="g_origin")
+        destination = c2.selectbox("To", cities, key="g_destination")
+        start_date = c3.date_input("Start date", min_value=today, key="g_start")
         num_days = c4.number_input(
             "Days",
             min_value=config.MIN_TRIP_DAYS,
             max_value=config.MAX_TRIP_DAYS,
-            value=3,
             step=1,
             key="g_days",
         )
@@ -307,14 +316,12 @@ with guided_tab:
             "Travellers",
             min_value=1,
             max_value=config.MAX_TRAVELLERS,
-            value=2,
             step=1,
             key="g_travellers",
         )
         budget = c6.number_input(
             "Total budget (INR)",
             min_value=0,
-            value=0,
             step=5000,
             key="g_budget",
             help="For the whole group. Leave at 0 for no limit.",
@@ -322,7 +329,7 @@ with guided_tab:
         style = c7.selectbox(
             "Travel style", ["Comfort", "Budget", "Luxury"], key="g_style"
         )
-        include_return = c8.toggle("Return flight", value=True, key="g_return")
+        include_return = c8.toggle("Return flight", key="g_return")
         interests = st.pills(
             "Interests", INTERESTS, selection_mode="multi", key="g_interests"
         )
@@ -386,6 +393,6 @@ notice = st.session_state.notice
 if notice:
     getattr(st, notice[0])(notice[1])
 if st.session_state.plan is not None:
-    views.render_plan(st.session_state.plan, theme_mode)
+    views.render_plan(st.session_state.plan)
 
 views.render_footnote()

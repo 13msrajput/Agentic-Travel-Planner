@@ -4,7 +4,16 @@ import pytest
 
 from travel_agent.schemas import DayPlan, DayWeather
 from ui import charts
-from ui.theme import DARK, DAY_COLOURS, LIGHT, build_css, compact, esc, map_style
+from ui.theme import (
+    DARK,
+    DAY_COLOURS,
+    DEFAULT_THEME,
+    LIGHT,
+    THEME_MODES,
+    build_css,
+    compact,
+    esc,
+)
 
 
 def luminance(code: str) -> float:
@@ -44,13 +53,28 @@ def test_dark_theme_is_soft_not_black():
     assert luminance(DARK["text"]) < 0.85  # an off-white, easy on the eyes
 
 
-def test_css_modes():
-    light, dark, auto = build_css("Light"), build_css("Dark"), build_css("Auto")
+def test_two_modes_and_dark_is_the_default():
+    assert THEME_MODES == ("Light", "Dark") and DEFAULT_THEME == "Dark"
+    light, dark = build_css("Light"), build_css("Dark")
     assert f"--bg:{LIGHT['bg']}" in light and f"--bg:{DARK['bg']}" not in light
     assert f"--bg:{DARK['bg']}" in dark and f"--bg:{LIGHT['bg']}" not in dark
-    assert f"--bg:{LIGHT['bg']}" in auto and f"--bg:{DARK['bg']}" in auto
-    assert "prefers-color-scheme: dark" in auto and "prefers-color-scheme" not in light
-    assert build_css("nonsense") == light
+    assert (
+        build_css() == dark
+        and build_css("Auto") == dark
+        and build_css("nonsense") == dark
+    )
+    assert "prefers-color-scheme" not in light + dark
+
+
+def test_the_toolbar_is_never_hidden_so_the_sidebar_can_be_reopened():
+    css = build_css("Dark")
+    # The "open sidebar" button lives inside the toolbar, so only its actions may be hidden.
+    assert '[data-testid="stToolbar"],[data-testid="stAppDeployButton"]' not in css
+    assert 'stToolbar"]{display:none' not in css.replace(" ", "")
+    assert (
+        '[data-testid="stToolbarActions"]' in css
+        and '[data-testid="stExpandSidebarButton"]' in css
+    )
 
 
 def test_stylesheet_covers_both_widget_generations():
@@ -75,12 +99,7 @@ def test_text_helpers():
     )
 
 
-def test_map_style_and_day_colours():
-    assert (
-        map_style("Dark") == "dark"
-        and map_style("Light") == "light"
-        and map_style("Auto") == "light"
-    )
+def test_day_colours_are_distinct():
     assert len(set(DAY_COLOURS)) == len(DAY_COLOURS) >= 7
 
 

@@ -6,7 +6,6 @@ travel_agent, so this file is purely about presentation.
 
 from __future__ import annotations
 
-import pydeck as pdk
 import streamlit as st
 
 from travel_agent import insights as insight_lib
@@ -17,8 +16,8 @@ from travel_agent.insights import Alternative, Check, DayMetrics
 from travel_agent.schemas import DayPlan, DayWeather, FlightOption, TripPlan
 from travel_agent.utils import format_duration, format_inr, short_date_range
 
-from . import charts
-from .theme import DAY_COLOURS, block, esc, map_style
+from . import charts, maps
+from .theme import block, esc
 
 BRAND_NAME = "Atlas"
 BRAND_TAGLINE = "Agentic travel planner"
@@ -37,10 +36,6 @@ CHECK_ICONS = {
 }
 CHECK_STATE = {"pass": "Passed", "note": "Review", "fail": "Failed"}
 SEP = '<span class="sep"></span>'
-
-
-def _day_colour(day_number: int) -> str:
-    return DAY_COLOURS[(day_number - 1) % len(DAY_COLOURS)]
 
 
 def _plural(count: int, word: str) -> str:
@@ -256,100 +251,41 @@ def _day_html(day: DayPlan, metric: DayMetrics | None) -> str:
     return "".join(parts)
 
 
-def _hex_to_rgb(code: str) -> list[int]:
-    return [int(code[i : i + 2], 16) for i in (1, 3, 5)]
-
-
-def render_map(plan: TripPlan, mode: str) -> None:
-    """An interactive map: one colour per day, a line along each day's route, tooltips on every stop."""
-    points, paths = [], []
-    for day in plan.days:
-        colour = _hex_to_rgb(_day_colour(day.day_number))
-        for order, activity in enumerate(day.activities, start=1):
-            points.append(
-                {
-                    "lon": activity.longitude,
-                    "lat": activity.latitude,
-                    "color": colour,
-                    "title": f"Day {day.day_number}, stop {order}",
-                    "name": activity.name,
-                }
-            )
-        if len(day.activities) > 1:
-            paths.append(
-                {
-                    "path": [[a.longitude, a.latitude] for a in day.activities],
-                    "color": colour,
-                }
-            )
-    if not points:
+def render_map(plan: TripPlan) -> None:
+    """The interactive map: satellite basemap, one colour per day, glowing routes and numbered pins."""
+    if not any(day.activities for day in plan.days):
         return
-
     st.markdown("#### Map of planned stops")
+    legend_col, style_col, tilt_col = st.columns([2.4, 1.5, 1])
     legend = "".join(
-        f'<span><span class="dot" style="background:{_day_colour(d.day_number)}"></span>'
+        f'<span><span class="dot" style="background:{maps.day_colour(d.day_number)}"></span>'
         f"Day {d.day_number}</span>"
         for d in plan.days
         if d.activities
     )
-    block(f'<div class="legend">{legend}</div>')
-
-    layers = []
-    if paths:
-        layers.append(
-            pdk.Layer(
-                "PathLayer",
-                data=paths,
-                get_path="path",
-                get_color="color",
-                width_min_pixels=3,
-                opacity=0.75,
-            )
+    legend_col.markdown(
+        f'<div class="legend" style="margin:.5rem 0 0">{legend}</div>',
+        unsafe_allow_html=True,
+    )
+    style = (
+        style_col.segmented_control(
+            "Map style",
+            maps.MAP_STYLES,
+            default=maps.MAP_STYLES[0],
+            key="map_style",
+            label_visibility="collapsed",
         )
-    layers.append(
-        pdk.Layer(
-            "ScatterplotLayer",
-            data=points,
-            get_position="[lon, lat]",
-            get_fill_color="color",
-            get_line_color=[255, 255, 255],
-            stroked=True,
-            line_width_min_pixels=2,
-            get_radius=120,
-            radius_min_pixels=7,
-            radius_max_pixels=12,
-            pickable=True,
-        )
+        or maps.MAP_STYLES[0]
     )
-    dark = mode == "Dark"
-    tooltip = {
-        "html": "<b>{title}</b><br/>{name}",
-        "style": {
-            "backgroundColor": "#191D23" if dark else "#FFFFFF",
-            "color": "#E3E6EA" if dark else "#15181E",
-            "fontFamily": "Inter, sans-serif",
-            "fontSize": "12px",
-            "border": f"1px solid {'#394150' if dark else '#E6E3DB'}",
-        },
-    }
-    view = pdk.data_utils.compute_view(
-        [[p["lon"], p["lat"]] for p in points], view_proportion=0.85
-    )
-    st.pydeck_chart(
-        pdk.Deck(
-            layers=layers,
-            initial_view_state=view,
-            map_style=map_style(mode),
-            tooltip=tooltip,
-        ),
-        height=420,
-    )
+    tilted = tilt_col.toggle("3D view", value=True, key="map_3d")
+    st.pydeck_chart(maps.build_deck(plan, style, tilted), height=500)
+    st.caption(maps.ATTRIBUTIONS[style])
 
 
-def render_itinerary(plan: TripPlan, metrics: list[DayMetrics], mode: str) -> None:
+def render_itinerary(plan: TripPlan, metrics: list[DayMetrics]) -> None:
     for day, metric in zip(plan.days, metrics):
         block(_day_html(day, metric))
-    render_map(plan, mode)
+    render_map(plan)
 
 
 # --------------------------------------------------------------------------
@@ -717,7 +653,7 @@ def render_export(plan: TripPlan) -> None:
         st.code(as_json, language="json")
 
 
-def render_plan(plan: TripPlan, mode: str = "Light") -> None:
+def render_plan(plan: TripPlan) -> None:
     """The whole result: summary, then one tab per aspect of the trip."""
     checks = insight_lib.verify_plan(plan)
     metrics = insight_lib.day_metrics(plan)
@@ -726,7 +662,7 @@ def render_plan(plan: TripPlan, mode: str = "Light") -> None:
         ["Itinerary", "Flights and stay", "Budget", "Weather", "Insights", "Export"]
     )
     with itinerary:
-        render_itinerary(plan, metrics, mode)
+        render_itinerary(plan, metrics)
     with travel:
         render_travel(plan)
     with budget:
